@@ -13,15 +13,21 @@
         Background="{StaticResource WindowBg}" Foreground="{StaticResource TextBrush}"
         WindowStartupLocation="CenterScreen">
 
+    <Window.InputBindings>
+        <KeyBinding Key="OemComma" Modifiers="Control" Command="{Binding ToggleSettingsCommand}" />
+    </Window.InputBindings>
+
     <Window.Resources>
         <!-- App chip: drag to another channel, right-click for a menu -->
         <DataTemplate x:Key="AppChip" DataType="vm:AppViewModel">
-            <Border x:Name="Chip" Background="{StaticResource Surface2Bg}" CornerRadius="13" Padding="4,3,10,3" Margin="0,6,6,0"
-                    Cursor="Hand" ToolTip="{Binding Tooltip}"
+            <!-- Keyboard: Enter/Space opens the app's own volume, Shift+F10 or the Menu key the "Move to" menu -->
+            <c:Chip x:Name="Chip" Background="{StaticResource Surface2Bg}" CornerRadius="13" Padding="4,3,10,3" Margin="0,6,6,0"
+                    Cursor="Hand" ToolTip="{Binding Tooltip}" Focusable="True" FocusVisualStyle="{StaticResource FocusRing}"
+                    AutomationProperties.Name="{Binding DisplayName}" KeyDown="Chip_KeyDown"
                     PreviewMouseLeftButtonDown="Chip_MouseDown" MouseMove="Chip_MouseMove" MouseLeftButtonUp="Chip_MouseUp" ContextMenuOpening="Chip_ContextMenuOpening">
-                <Border.ContextMenu>
+                <c:Chip.ContextMenu>
                     <ContextMenu />
-                </Border.ContextMenu>
+                </c:Chip.ContextMenu>
                 <StackPanel Orientation="Horizontal">
                     <Grid Width="18" Height="18">
                         <Image Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality" />
@@ -29,15 +35,24 @@
                                    HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource SubtleText}" Visibility="Collapsed" />
                     </Grid>
                     <TextBlock Text="{Binding DisplayName}" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center" MaxWidth="150" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="Badge" Text="{Binding VolumeBadge}" FontSize="11" Foreground="{StaticResource SubtleText}" Margin="6,0,0,0" VerticalAlignment="Center" />
+                    <TextBlock x:Name="CaptureWarn" Text="&#xE7BA;" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{StaticResource WarnBrush}"
+                               Margin="6,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" />
                     <Ellipse x:Name="Live" Width="6" Height="6" Fill="{StaticResource OkBrush}" Margin="7,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" />
                 </StackPanel>
-            </Border>
+            </c:Chip>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Icon}" Value="{x:Null}">
                     <Setter TargetName="Fallback" Property="Visibility" Value="Visible" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Playing}" Value="True">
                     <Setter TargetName="Live" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding VolumeBadge}" Value="">
+                    <Setter TargetName="Badge" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding CaptureFailed}" Value="True">
+                    <Setter TargetName="CaptureWarn" Property="Visibility" Value="Visible" />
                 </DataTrigger>
                 <Trigger Property="IsMouseOver" Value="True">
                     <Setter TargetName="Chip" Property="Background" Value="{StaticResource HoverBg}" />
@@ -62,7 +77,7 @@
             </StackPanel>
 
             <ToggleButton x:Name="SettingsToggle" DockPanel.Dock="Right" Style="{StaticResource SurfaceButton}" Width="40" Height="36"
-                          IsChecked="{Binding SettingsOpen}" ToolTip="Settings">
+                          IsChecked="{Binding SettingsOpen}" ToolTip="Settings (Ctrl+,)" AutomationProperties.Name="Settings" AutomationProperties.AcceleratorKey="Ctrl+,">
                 <TextBlock Text="&#xE713;" FontFamily="{StaticResource IconFont}" FontSize="16" />
             </ToggleButton>
 
@@ -70,12 +85,12 @@
                   Visibility="{Binding Profiles.Count, Converter={x:Static vm:Converters.PositiveToVisibility}}">
                 <ComboBox VerticalContentAlignment="Center" ItemsSource="{Binding Profiles}" DisplayMemberPath="Name"
                           SelectedItem="{Binding ActiveProfile, Mode=OneWay}" SelectionChanged="Profile_SelectionChanged"
-                          ToolTip="Profile: a saved set of volumes (Settings → Profiles)" />
+                          ToolTip="Profile: a saved set of volumes (Settings → Profiles)" AutomationProperties.Name="Profile" />
                 <TextBlock Text="Profile…" Foreground="{StaticResource SubtleText}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0,0,0"
                        Visibility="{Binding ActiveProfile, Converter={x:Static vm:Converters.NullToVisibility}}" />
             </Grid>
             <Button DockPanel.Dock="Right" Style="{StaticResource SurfaceButton}" Height="36" Padding="14,0" Margin="0,0,10,0"
-                    Click="UpdateBadge_Click" ToolTip="A new version of MixDeck is available"
+                    Click="UpdateBadge_Click" ToolTip="A new version of MixDeck is available" AutomationProperties.Name="Update available"
                     Visibility="{Binding UpdateAvailable, Converter={x:Static vm:Converters.BoolToVisibility}}">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFont}" Foreground="{StaticResource BrandBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
@@ -103,7 +118,7 @@
                     </Ellipse>
                     <TextBlock Text="{Binding StatusText}" Margin="10,0,8,0" VerticalAlignment="Center" FontSize="12.5" MaxWidth="520"
                                TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusText}" />
-                    <Button Command="{Binding FixStatusCommand}" Width="Auto" Height="26">
+                    <Button Command="{Binding FixStatusCommand}" Width="Auto" Height="26" AutomationProperties.Name="Fix">
                         <TextBlock Text="Fix" Foreground="{StaticResource BrandBrush}" FontWeight="SemiBold" FontSize="12" Margin="10,0" />
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
@@ -121,7 +136,7 @@
 
         <!-- Per-app volume: opens when an app chip is clicked (not dragged) -->
         <Popup x:Name="AppVolumePopup" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" VerticalOffset="6">
-            <Border Background="{StaticResource Surface2Bg}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="10"
+            <Border PreviewKeyDown="AppVolumePopup_KeyDown" Background="{StaticResource Surface2Bg}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="10"
                     Padding="14,10" Width="300" d:DataContext="{d:DesignInstance vm:AppViewModel}">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,6">
@@ -130,9 +145,10 @@
                     </DockPanel>
                     <DockPanel>
                         <TextBlock DockPanel.Dock="Right" Style="{StaticResource Percent}" Text="{Binding Volume, StringFormat={}{0:0}%}" />
-                        <c:LevelSlider Value="{Binding Volume}" Accent="{StaticResource BrandBrush}" />
+                        <c:LevelSlider x:Name="AppVolumeSlider" Value="{Binding Volume}" Accent="{StaticResource BrandBrush}"
+                                       AutomationProperties.Name="{Binding DisplayName, StringFormat='{}{0} volume'}" />
                     </DockPanel>
-                    <TextBlock Text="This app's volume within its channel. Double-click the slider to reset it to 100%."
+                    <TextBlock Text="This app's volume within its channel. Double-click the slider (or press 0) to reset it to 100%."
                                Foreground="{StaticResource FaintText}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" />
                 </StackPanel>
             </Border>
@@ -155,7 +171,7 @@
                 <StackPanel>
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Style="{StaticResource SurfaceButton}" Padding="14,6" Command="{Binding RedirectBypassCommand}"
-                                ToolTip="Clears the output device Windows has set for these apps, so they play through MixDeck">
+                                ToolTip="Clears the output device Windows has set for these apps, so they play through MixDeck" AutomationProperties.Name="Route through MixDeck">
                             <TextBlock Text="Route through MixDeck" Foreground="{StaticResource TextBrush}" FontWeight="SemiBold" FontSize="12" />
                         </Button>
                         <StackPanel>
@@ -167,7 +183,7 @@
                     <TextBlock Foreground="{StaticResource WarnBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"
                                Text="If an app still bypasses the mixer, it picks a device in its own settings: set its output to “Default” there, or restart it."
                                Visibility="{Binding RedirectTried, Converter={x:Static vm:Converters.BoolToVisibility}}" />
-                    <ItemsControl ItemsSource="{Binding BypassApps}" ItemTemplate="{StaticResource AppChip}">
+                    <ItemsControl Focusable="False" ItemsSource="{Binding BypassApps}" ItemTemplate="{StaticResource AppChip}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <WrapPanel />
@@ -194,7 +210,7 @@
                                    Text="Drag an app onto a channel to change where it plays. The sliders set each channel's volume on each output." />
                     </StackPanel>
 
-                    <ItemsControl Grid.Column="1" ItemsSource="{Binding Mixes}">
+                    <ItemsControl Focusable="False" Grid.Column="1" ItemsSource="{Binding Mixes}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <UniformGrid Rows="1" />
@@ -204,29 +220,40 @@
                             <DataTemplate DataType="vm:MixViewModel">
                                 <Border Style="{StaticResource Surface}" BorderBrush="{Binding Accent}" BorderThickness="0,3,0,0" Padding="14,12,14,10">
                                     <StackPanel>
-                                        <DockPanel>
-                                            <Border Width="32" Height="32" CornerRadius="8" Background="{Binding AccentTint}" Margin="0,0,8,0">
-                                                <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="16" Foreground="{Binding Accent}"
-                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                            </Border>
-                                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" ToolTip="Fallback devices, sound, remove" Click="MixMenu_Click">
+                                        <DockPanel KeyboardNavigation.TabNavigation="Local">
+                                            <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="17" Foreground="{Binding Accent}"
+                                                       Width="24" Margin="2,0,6,0" VerticalAlignment="Center" />
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" ToolTip="Fallback devices, sound, remove" Click="MixMenu_Click" TabIndex="2"
+                                                    AutomationProperties.Name="{Binding Name, StringFormat='{}{0} options'}">
                                                 <TextBlock Text="&#xE712;" FontFamily="{StaticResource IconFont}" FontSize="14" />
                                             </Button>
-                                            <TextBox Style="{StaticResource InlineEdit}" Text="{Binding Name, UpdateSourceTrigger=LostFocus}"
-                                                     VerticalAlignment="Center" KeyDown="InlineEdit_KeyDown" />
+                                            <TextBox Style="{StaticResource InlineEdit}" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" TabIndex="1"
+                                                     VerticalAlignment="Center" KeyDown="InlineEdit_KeyDown" AutomationProperties.Name="Output name" />
                                         </DockPanel>
-                                        <ComboBox Margin="0,10,0,6" ItemsSource="{Binding DataContext.OutputDevices, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                  DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding OutputDeviceId}"
-                                                  ToolTip="The device this output plays on" />
-                                        <TextBlock Text="{Binding ActiveNote}" Foreground="{StaticResource WarnBrush}" FontSize="11.5" Margin="2,0,0,4"
-                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding ActiveNote}"
-                                                   Visibility="{Binding ActiveNote, Converter={x:Static vm:Converters.NotEmptyToVisibility}}" />
+                                        <!-- the tooltip carries the full device name, which the box often cuts off -->
+                                        <ComboBox Margin="0,10,0,6" ItemsSource="{Binding Devices}"
+                                                  SelectedValuePath="Id" SelectedValue="{Binding OutputDeviceId}"
+                                                  ToolTip="{Binding SelectedItem.Name, RelativeSource={RelativeSource Self}}"
+                                                  AutomationProperties.Name="{Binding Name, StringFormat='{}{0} device'}">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <!-- long device names end in "…" instead of being cut mid-letter -->
+                                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
                                         <DockPanel>
-                                            <ToggleButton Style="{StaticResource MuteToggle}" IsChecked="{Binding Muted}" ToolTip="Mute the whole output" />
+                                            <ToggleButton Style="{StaticResource MuteToggle}" IsChecked="{Binding Muted}" ToolTip="Mute the whole output"
+                                                          AutomationProperties.Name="{Binding Name, StringFormat='Mute {0}'}" />
                                             <TextBlock DockPanel.Dock="Right" Style="{StaticResource Percent}" Text="{Binding Volume, StringFormat={}{0:0}%}" />
                                             <c:LevelSlider Margin="4,0,0,0" Value="{Binding Volume}" Level="{Binding Level}" IsMuted="{Binding Muted}"
-                                                           Accent="{Binding Accent}" ToolTip="Volume of the whole output (double-click: 100%)" />
+                                                           Accent="{Binding Accent}" ToolTip="Volume of the whole output. Double-click or 0: 100%. M: mute."
+                                                           AutomationProperties.Name="{Binding Name, StringFormat='{}{0} volume'}" />
                                         </DockPanel>
+                                        <!-- under the slider, so every column's slider stays on one line whether or not it has a note -->
+                                        <TextBlock Text="{Binding ActiveNote}" Foreground="{StaticResource WarnBrush}" FontSize="11.5" Margin="2,4,0,0"
+                                                   TextWrapping="Wrap" ToolTip="{Binding ActiveNote}"
+                                                   Visibility="{Binding ActiveNote, Converter={x:Static vm:Converters.NotEmptyToVisibility}}" />
                                     </StackPanel>
                                 </Border>
                             </DataTemplate>
@@ -234,40 +261,31 @@
                     </ItemsControl>
 
                     <Button Grid.Column="2" Style="{StaticResource SurfaceButton}" Margin="4" Command="{Binding AddMixCommand}"
-                            ToolTip="Add an output (e.g. second headphones or a virtual cable for OBS)">
+                            ToolTip="Add an output (e.g. second headphones or a virtual cable for OBS)" AutomationProperties.Name="Add output">
                         <TextBlock Text="&#xE710;" FontFamily="{StaticResource IconFont}" FontSize="15" />
                     </Button>
                 </Grid>
 
-                <ItemsControl ItemsSource="{Binding Channels}">
+                <ItemsControl Focusable="False" ItemsSource="{Binding Channels}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="vm:ChannelViewModel">
-                            <Grid>
+                            <!-- The whole row is the drop target, and one surface: the send cells line up under their output's column head -->
+                            <Grid x:Name="Row" Background="Transparent" AllowDrop="True"
+                                  DragEnter="Channel_DragOver" DragOver="Channel_DragOver" DragLeave="Channel_DragLeave" Drop="Channel_Drop">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="340" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="52" />
                                 </Grid.ColumnDefinitions>
+                                <Border x:Name="RowBg" Grid.ColumnSpan="2" Style="{StaticResource Surface}" />
 
-                                <Border x:Name="ChannelCard" Padding="12,10,8,10" MinHeight="68" AllowDrop="True"
-                                        DragEnter="Channel_DragOver" DragOver="Channel_DragOver" DragLeave="Channel_DragLeave" Drop="Channel_Drop">
-                                    <Border.Style>
-                                        <Style TargetType="Border" BasedOn="{StaticResource Surface}">
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsDropTarget}" Value="True">
-                                                    <Setter Property="Background" Value="{StaticResource BrandTint}" />
-                                                    <Setter Property="BorderBrush" Value="{StaticResource BrandBrush}" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Border.Style>
+                                <Border Margin="4" Padding="12,10,8,10" MinHeight="68">
                                     <StackPanel VerticalAlignment="Center">
-                                        <DockPanel>
-                                            <Border Width="36" Height="36" CornerRadius="9" Background="{Binding AccentTint}" Margin="0,0,8,0">
-                                                <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="17" Foreground="{Binding Accent}"
-                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                            </Border>
-                                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" ToolTip="Effects, ducking, remove" Click="ChannelMenu_Click">
+                                        <DockPanel KeyboardNavigation.TabNavigation="Local">
+                                            <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="18" Foreground="{Binding Accent}"
+                                                       Width="36" TextAlignment="Center" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" ToolTip="Effects, ducking, remove" Click="ChannelMenu_Click" TabIndex="3"
+                                                    AutomationProperties.Name="{Binding Name, StringFormat='{}{0} options'}">
                                                 <TextBlock Text="&#xE712;" FontFamily="{StaticResource IconFont}" FontSize="14" />
                                             </Button>
                                             <Border DockPanel.Dock="Right" Background="{StaticResource BrandTint}" CornerRadius="9" Padding="7,1" Margin="0,0,4,0"
@@ -275,17 +293,19 @@
                                                     Visibility="{Binding IsDucked, Converter={x:Static vm:Converters.BoolToVisibility}}">
                                                 <TextBlock Text="↓ ducked" Foreground="{StaticResource BrandBrush}" FontSize="11" />
                                             </Border>
-                                            <ToggleButton DockPanel.Dock="Right" Style="{StaticResource MuteToggle}" IsChecked="{Binding Muted}"
-                                                          ToolTip="Mute this channel on all outputs" />
+                                            <ToggleButton DockPanel.Dock="Right" Style="{StaticResource MuteToggle}" IsChecked="{Binding Muted}" TabIndex="2"
+                                                          ToolTip="Mute this channel on all outputs"
+                                                          AutomationProperties.Name="{Binding Name, StringFormat='Mute {0} on all outputs'}" />
                                             <StackPanel VerticalAlignment="Center">
-                                                <TextBox Style="{StaticResource InlineEdit}" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" KeyDown="InlineEdit_KeyDown" />
+                                                <TextBox Style="{StaticResource InlineEdit}" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" KeyDown="InlineEdit_KeyDown"
+                                                         TabIndex="1" AutomationProperties.Name="Channel name" />
                                                 <TextBlock x:Name="HintText" Text="{Binding Hint}" Foreground="{StaticResource FaintText}" FontSize="11.5"
                                                            Margin="4,0,0,0" TextTrimming="CharacterEllipsis" />
                                                 <TextBlock x:Name="MoreText" Text="{Binding MoreText}" ToolTip="{Binding MoreTooltip}" Foreground="{StaticResource FaintText}"
                                                            FontSize="11.5" Margin="4,0,0,0" Visibility="Collapsed" />
                                             </StackPanel>
                                         </DockPanel>
-                                        <ItemsControl x:Name="Chips" ItemsSource="{Binding Apps}" ItemTemplate="{StaticResource AppChip}" Margin="44,0,0,0">
+                                        <ItemsControl x:Name="Chips" ItemsSource="{Binding Apps}" ItemTemplate="{StaticResource AppChip}" Margin="44,0,0,0" Focusable="False">
                                             <ItemsControl.ItemsPanel>
                                                 <ItemsPanelTemplate>
                                                     <WrapPanel />
@@ -295,7 +315,7 @@
                                     </StackPanel>
                                 </Border>
 
-                                <ItemsControl Grid.Column="1" ItemsSource="{Binding Sends}">
+                                <ItemsControl Grid.Column="1" ItemsSource="{Binding Sends}" Focusable="False">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
                                             <UniformGrid Rows="1" />
@@ -303,19 +323,42 @@
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate DataType="vm:SendViewModel">
-                                            <Border Padding="14,0">
+                                            <!-- a cell is a column divider, not a card: the line sits in the gap between output headers, the content lines up with the header's -->
+                                            <Border Margin="0,14,4,14" Padding="18,0,15,0" BorderThickness="1,0,0,0" BorderBrush="{StaticResource BorderBrush}">
                                                 <DockPanel VerticalAlignment="Center">
-                                                    <ToggleButton Style="{StaticResource MuteToggle}" IsChecked="{Binding Muted}" ToolTip="Mute this channel on this output" />
+                                                    <ToggleButton Style="{StaticResource MuteToggle}" IsChecked="{Binding Muted}" ToolTip="Mute this channel on this output">
+                                                        <AutomationProperties.Name>
+                                                            <MultiBinding StringFormat="Mute {0} on {1}">
+                                                                <Binding Path="Channel.Name" />
+                                                                <Binding Path="Mix.Name" />
+                                                            </MultiBinding>
+                                                        </AutomationProperties.Name>
+                                                    </ToggleButton>
                                                     <TextBlock DockPanel.Dock="Right" Style="{StaticResource Percent}" Text="{Binding Volume, StringFormat={}{0:0}%}" />
                                                     <c:LevelSlider Margin="4,0,0,0" Value="{Binding Volume}" Level="{Binding Level}" IsMuted="{Binding Muted}"
-                                                                   Accent="{Binding Mix.Accent}" />
+                                                                   Accent="{Binding Mix.Accent}">
+                                                        <AutomationProperties.Name>
+                                                            <MultiBinding StringFormat="{}{0} on {1}">
+                                                                <Binding Path="Channel.Name" />
+                                                                <Binding Path="Mix.Name" />
+                                                            </MultiBinding>
+                                                        </AutomationProperties.Name>
+                                                    </c:LevelSlider>
                                                 </DockPanel>
                                                 <Border.Style>
-                                                    <Style TargetType="Border" BasedOn="{StaticResource Surface}">
+                                                    <Style TargetType="Border">
                                                         <Style.Triggers>
-                                                            <!-- the whole row fades when the channel is muted everywhere -->
+                                                            <!-- a cell fades when its channel is muted everywhere, or its whole output (column) is muted -->
                                                             <DataTrigger Binding="{Binding DataContext.Muted, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="True">
                                                                 <Setter Property="Opacity" Value="0.4" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Mix.Muted}" Value="True">
+                                                                <Setter Property="Opacity" Value="0.4" />
+                                                            </DataTrigger>
+                                                            <!-- nothing on an unplugged output can be heard; its header says why -->
+                                                            <DataTrigger Binding="{Binding Mix.IsOffline}" Value="True">
+                                                                <Setter Property="Opacity" Value="0.4" />
+                                                                <Setter Property="ToolTip" Value="{Binding Mix.ActiveNote}" />
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
@@ -328,6 +371,9 @@
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding Apps.Count, Converter={x:Static vm:Converters.IsPositive}}" Value="True">
                                     <Setter TargetName="HintText" Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding MoreText, Converter={x:Static vm:Converters.IsNotEmpty}}" Value="True">
+                                    <Setter TargetName="HintText" Property="Visibility" Value="Collapsed" />
                                     <Setter TargetName="MoreText" Property="Visibility" Value="Visible" />
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding Apps.Count}" Value="0">
@@ -335,6 +381,22 @@
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding Apps.Count}" Value="0">
                                     <Setter TargetName="MoreText" Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                                <!-- nothing to summarise: no empty line under the name -->
+                                <DataTrigger Binding="{Binding MoreText}" Value="">
+                                    <Setter TargetName="MoreText" Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                                <!-- the row you're adjusting lights up, by mouse or keyboard -->
+                                <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="RowBg" Property="Background" Value="{StaticResource RowActiveBg}" />
+                                </Trigger>
+                                <Trigger SourceName="Row" Property="IsKeyboardFocusWithin" Value="True">
+                                    <Setter TargetName="RowBg" Property="Background" Value="{StaticResource RowActiveBg}" />
+                                    <Setter TargetName="RowBg" Property="BorderBrush" Value="{StaticResource TrackBg}" />
+                                </Trigger>
+                                <DataTrigger Binding="{Binding IsDropTarget}" Value="True">
+                                    <Setter TargetName="RowBg" Property="Background" Value="{StaticResource BrandTint}" />
+                                    <Setter TargetName="RowBg" Property="BorderBrush" Value="{StaticResource BrandBrush}" />
                                 </DataTrigger>
                             </DataTemplate.Triggers>
                         </DataTemplate>
@@ -346,7 +408,7 @@
                         <ColumnDefinition Width="340" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Button x:Name="AddChannelButton" Style="{StaticResource SurfaceButton}" Margin="4" Height="48" Click="AddChannelButton_Click">
+                    <Button x:Name="AddChannelButton" Style="{StaticResource SurfaceButton}" Margin="4" Height="48" Click="AddChannelButton_Click" AutomationProperties.Name="Add channel">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE710;" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0" />
                             <TextBlock Text="Add channel" VerticalAlignment="Center" />
@@ -356,8 +418,8 @@
             </StackPanel>
         </ScrollViewer>
 
-        <views:FxEditors Grid.RowSpan="3" />
-        <views:SettingsView Grid.RowSpan="3" Visibility="{Binding SettingsOpen, Converter={x:Static vm:Converters.BoolToVisibility}}" />
+        <views:FxEditors x:Name="FxLayer" Grid.RowSpan="3" />
+        <views:SettingsView x:Name="SettingsLayer" Grid.RowSpan="3" Visibility="{Binding SettingsOpen, Converter={x:Static vm:Converters.BoolToVisibility}}" />
         <views:WizardView Grid.RowSpan="3" Visibility="{Binding IsWizardOpen, Converter={x:Static vm:Converters.BoolToVisibility}}" />
     </Grid>
 </Window>

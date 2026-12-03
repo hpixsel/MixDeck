@@ -9,20 +9,20 @@
         d:DataContext="{d:DesignInstance vm:MainViewModel}"
         Title="MixDeck" Width="380" SizeToContent="Height"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
-        ShowInTaskbar="False" Topmost="True" Foreground="{StaticResource TextBrush}">
+        ShowInTaskbar="False" Topmost="True" Foreground="{StaticResource TextBrush}" PreviewKeyDown="Window_PreviewKeyDown">
 
     <Border Background="{StaticResource SurfaceBg}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="14">
         <StackPanel>
             <!-- header -->
             <DockPanel Margin="0,0,0,10">
                 <Image x:Name="Logo" Width="20" Height="20" />
-                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" ToolTip="Open the full mixer" Click="OpenMain_Click">
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" ToolTip="Open the full mixer" Click="OpenMain_Click" AutomationProperties.Name="Open the full mixer">
                     <TextBlock Text="&#xE8A7;" FontFamily="{StaticResource IconFont}" FontSize="14" />
                 </Button>
                 <Grid DockPanel.Dock="Right" Width="140" Margin="0,0,6,0"
                       Visibility="{Binding Profiles.Count, Converter={x:Static vm:Converters.PositiveToVisibility}}">
                     <ComboBox ItemsSource="{Binding Profiles}" DisplayMemberPath="Name" SelectedItem="{Binding ActiveProfile, Mode=OneWay}"
-                              SelectionChanged="Profile_SelectionChanged" ToolTip="Profile" />
+                              SelectionChanged="Profile_SelectionChanged" ToolTip="Profile" AutomationProperties.Name="Profile" />
                     <TextBlock Text="Profile…" Foreground="{StaticResource SubtleText}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0,0,0"
                        Visibility="{Binding ActiveProfile, Converter={x:Static vm:Converters.NullToVisibility}}" />
                 </Grid>
@@ -30,7 +30,7 @@
             </DockPanel>
 
             <!-- output picker: one output at a time keeps the flyout small -->
-            <ItemsControl ItemsSource="{Binding Mixes}" Margin="0,0,0,10">
+            <ItemsControl Focusable="False" ItemsSource="{Binding Mixes}" Margin="-2,0,-2,10">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <UniformGrid Rows="1" />
@@ -38,14 +38,17 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="vm:MixViewModel">
-                        <RadioButton GroupName="FlyoutMix" Margin="0,0,4,0" Cursor="Hand" Checked="Mix_Checked" Loaded="Mix_Loaded">
+                        <!-- Fluent gives RadioButton a MinWidth and left alignment; reset both so every tab fills its equal cell -->
+                        <RadioButton GroupName="FlyoutMix" Margin="2,0" MinWidth="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Cursor="Hand" Checked="Mix_Checked" Loaded="Mix_Loaded"
+                                     FocusVisualStyle="{StaticResource FocusRing}" AutomationProperties.Name="{Binding Name}" ToolTip="{Binding Name}">
                             <RadioButton.Template>
                                 <ControlTemplate TargetType="RadioButton">
                                     <Border x:Name="Bd" CornerRadius="8" Padding="8,6" Background="{StaticResource Surface2Bg}" BorderThickness="0,0,0,2" BorderBrush="Transparent">
-                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <!-- DockPanel, not StackPanel: the name gets the width that is left and ends in "…" with many outputs -->
+                                        <DockPanel HorizontalAlignment="Center">
                                             <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" Foreground="{Binding Accent}" VerticalAlignment="Center" />
-                                            <TextBlock Text="{Binding Name}" Margin="6,0,0,0" FontSize="12.5" TextTrimming="CharacterEllipsis" />
-                                        </StackPanel>
+                                            <TextBlock Text="{Binding Name}" Margin="6,0,0,0" FontSize="12.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        </DockPanel>
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsChecked" Value="True">
@@ -63,28 +66,67 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
+            <!-- why the selected output is silent, or that it plays on a fallback -->
+            <TextBlock DataContext="{Binding FlyoutMix}" Text="{Binding ActiveNote}" Foreground="{StaticResource WarnBrush}" FontSize="12"
+                       TextWrapping="Wrap" Margin="2,0,0,8"
+                       Visibility="{Binding ActiveNote, Converter={x:Static vm:Converters.NotEmptyToVisibility}}" />
+
             <!-- selected output master -->
             <DockPanel DataContext="{Binding FlyoutMix}" Margin="0,0,0,6">
-                <ToggleButton Style="{StaticResource MuteToggle}" IsChecked="{Binding Muted}" ToolTip="Mute the whole output" />
+                <ToggleButton Style="{StaticResource MuteToggle}" IsChecked="{Binding Muted}" ToolTip="Mute the whole output"
+                              AutomationProperties.Name="{Binding Name, StringFormat='Mute {0}'}" />
                 <TextBlock DockPanel.Dock="Right" Style="{StaticResource Percent}" Text="{Binding Volume, StringFormat={}{0:0}%}" />
                 <TextBlock Text="Whole output" Width="96" Margin="6,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12.5" />
-                <c:LevelSlider Value="{Binding Volume}" Level="{Binding Level}" IsMuted="{Binding Muted}" Accent="{Binding Accent}" />
+                <c:LevelSlider Value="{Binding Volume}" Level="{Binding Level}" IsMuted="{Binding Muted}" Accent="{Binding Accent}"
+                               AutomationProperties.Name="{Binding Name, StringFormat='{}{0} volume'}" />
             </DockPanel>
             <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,4,0,6" />
 
             <!-- channels on that output -->
-            <ItemsControl ItemsSource="{Binding FlyoutSends}">
+            <ItemsControl Focusable="False" ItemsSource="{Binding FlyoutSends}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="vm:SendViewModel">
                         <DockPanel Margin="0,2">
-                            <ToggleButton Style="{StaticResource MuteToggle}" IsChecked="{Binding Muted}" ToolTip="Mute this channel on this output" />
+                            <!-- a channel muted on every output (from the main window or a hotkey) reads as muted here too -->
+                            <DockPanel.Style>
+                                <Style TargetType="DockPanel">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Mix.Muted}" Value="True">
+                                            <Setter Property="Opacity" Value="0.4" />
+                                            <Setter Property="ToolTip" Value="The whole output is muted" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Mix.IsOffline}" Value="True">
+                                            <Setter Property="Opacity" Value="0.4" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Channel.Muted}" Value="True">
+                                            <Setter Property="Opacity" Value="0.4" />
+                                            <Setter Property="ToolTip" Value="This channel is muted on all outputs (unmute it in the main window)" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DockPanel.Style>
+                            <ToggleButton Style="{StaticResource MuteToggle}" IsChecked="{Binding Muted}" ToolTip="Mute this channel on this output">
+                                <AutomationProperties.Name>
+                                    <MultiBinding StringFormat="Mute {0} on {1}">
+                                        <Binding Path="Channel.Name" />
+                                        <Binding Path="Mix.Name" />
+                                    </MultiBinding>
+                                </AutomationProperties.Name>
+                            </ToggleButton>
                             <TextBlock DockPanel.Dock="Right" Style="{StaticResource Percent}" Text="{Binding Volume, StringFormat={}{0:0}%}" />
                             <StackPanel Orientation="Horizontal" Width="96" Margin="6,0,0,0" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding Channel.Glyph}" FontFamily="{StaticResource IconFont}" Foreground="{Binding Channel.Accent}"
                                            VerticalAlignment="Center" Margin="0,0,6,0" />
                                 <TextBlock Text="{Binding Channel.Name}" FontSize="12.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                             </StackPanel>
-                            <c:LevelSlider Value="{Binding Volume}" Level="{Binding Level}" IsMuted="{Binding Muted}" Accent="{Binding Mix.Accent}" />
+                            <c:LevelSlider Value="{Binding Volume}" Level="{Binding Level}" IsMuted="{Binding Muted}" Accent="{Binding Mix.Accent}">
+                                <AutomationProperties.Name>
+                                    <MultiBinding StringFormat="{}{0} on {1}">
+                                        <Binding Path="Channel.Name" />
+                                        <Binding Path="Mix.Name" />
+                                    </MultiBinding>
+                                </AutomationProperties.Name>
+                            </c:LevelSlider>
                         </DockPanel>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>

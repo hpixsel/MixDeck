@@ -12,12 +12,15 @@ public partial class SettingsView : UserControl
         InitializeComponent();
         PreviewKeyDown += (_, e) =>
         {
-            if (e.Key == Key.Escape && Keyboard.FocusedElement is not TextBox { IsReadOnly: true }) Close();
+            if (e.Key == Key.Escape && Keyboard.FocusedElement is not TextBox { Tag: HotkeyViewModel }) Close(); // the hotkey recorder uses Esc to stop recording
         };
         // Opened from a specific place (update badge, "Fix", channel menu): jump to the matching section
         IsVisibleChanged += (_, _) =>
         {
-            if (!IsVisible || DataContext is not MainViewModel vm || vm.SettingsSection == null) return;
+            if (!IsVisible) return;
+            // Keyboard focus follows the panel, so Esc and Tab work without a click first
+            Dispatcher.BeginInvoke(() => Panel.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)), System.Windows.Threading.DispatcherPriority.Input);
+            if (DataContext is not MainViewModel vm || vm.SettingsSection == null) return;
             FrameworkElement? target = vm.SettingsSection switch
             {
                 "routing" => RoutingSection,
@@ -42,10 +45,11 @@ public partial class SettingsView : UserControl
     {
         var box = (TextBox)sender;
         if (box.Tag is not HotkeyViewModel h) return;
-        e.Handled = true;
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (key == Key.Tab) return; // Tab moves on, it is never a shortcut
+        e.Handled = true;
         if (key is Key.Back or Key.Delete) { h.Gesture = ""; return; }
-        if (key == Key.Escape || key == Key.Tab) { Keyboard.ClearFocus(); return; }
+        if (key == Key.Escape) { Keyboard.ClearFocus(); return; }
         var gesture = HotkeyManager.GestureFrom(e);
         if (gesture == null) return;
         h.Gesture = gesture;

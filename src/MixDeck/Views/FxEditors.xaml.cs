@@ -24,6 +24,17 @@ public partial class FxEditors : UserControl
         Vm.OutputFxEditor = null;
     }
 
+    /// <summary>Raised when a dialog closes, so the window can give focus back to what opened it.</summary>
+    public event Action? Closed;
+
+    void Layer_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        var layer = (FrameworkElement)sender;
+        if (!layer.IsVisible) { Closed?.Invoke(); return; }
+        var dialog = (UIElement)((Panel)layer).Children[0];
+        Dispatcher.BeginInvoke(() => dialog.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)), System.Windows.Threading.DispatcherPriority.Input);
+    }
+
     void Close_Click(object sender, RoutedEventArgs e) => Close();
     void Backdrop_MouseDown(object sender, MouseButtonEventArgs e) => Close();
     void Dialog_MouseDown(object sender, MouseButtonEventArgs e) => e.Handled = true;

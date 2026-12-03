@@ -40,6 +40,7 @@ public sealed class Updater
     /// <returns>A short status line for the settings page.</returns>
     public async Task<string> CheckAsync(string? source)
     {
+        _pending = null; // a failed or different check must not leave an older result installable
         if (string.IsNullOrWhiteSpace(source)) return "Enter the repository that updates should come from.";
         var mgr = Manager(source);
         if (mgr == null) return "Invalid update source.";
@@ -59,12 +60,14 @@ public sealed class Updater
     }
 
     /// <summary>Downloads the pending update, runs <paramref name="beforeRestart"/> (clean shutdown) and restarts into it.</summary>
-    public async Task InstallAsync(string? source, Action beforeRestart)
+    /// <returns>False when there is nothing to install (no successful check for this source).</returns>
+    public async Task<bool> InstallAsync(string? source, Action beforeRestart)
     {
         var mgr = Manager(source);
-        if (mgr == null || _pending == null) return;
+        if (mgr == null || _pending == null) return false;
         await mgr.DownloadUpdatesAsync(_pending);
         beforeRestart();
         mgr.ApplyUpdatesAndRestart(_pending);
+        return true;
     }
 }

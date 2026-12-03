@@ -84,6 +84,9 @@ public sealed record DeviceOption(string? Id, string Name);
 public static class Converters
 {
     public static readonly System.Windows.Data.IValueConverter IsPositive = new IsPositiveConverter();
+    public static readonly System.Windows.Data.IValueConverter IsNotEmpty = new Lambda(v => v is string { Length: > 0 });
+    /// <summary>Zero-based step → one-based, for "Step 2 of 4".</summary>
+    public static readonly System.Windows.Data.IValueConverter Plus1 = new Lambda(v => v is int i ? i + 1 : v!);
     /// <summary>Visible when the bound int equals the ConverterParameter (wizard steps).</summary>
     public static readonly System.Windows.Data.IValueConverter StepIs = new StepConverter();
     /// <summary>Brand colour for the current wizard step's dot, faint for the others.</summary>
@@ -166,8 +169,12 @@ public partial class MixViewModel : ObservableObject
     [ObservableProperty] bool muted;
     [ObservableProperty] string? outputDeviceId;
     [ObservableProperty] double level;
+    /// <summary>Devices this output can pick: every plugged-in one, plus its own device while unplugged.</summary>
+    public ObservableCollection<DeviceOption> Devices { get; } = [];
     /// <summary>Shown under the device picker, e.g. "Playing on fallback: …" or "Not connected".</summary>
     [ObservableProperty] string activeNote = "";
+    /// <summary>Neither the device nor a fallback is connected: nothing on this output can be heard.</summary>
+    [ObservableProperty] bool isOffline;
 
     public IReadOnlyList<string> Fallbacks => _owner.Service.Config.Mixes.FirstOrDefault(m => m.Id == Id)?.FallbackDeviceIds ?? [];
 
@@ -285,12 +292,24 @@ public partial class AppViewModel : ObservableObject
     [ObservableProperty] ImageSource? icon;
     /// <summary>The app's own volume inside its channel (0–100).</summary>
     [ObservableProperty] double volume;
+    /// <summary>MixDeck could not capture this app, so its sound skips the mixer.</summary>
+    [ObservableProperty] bool captureFailed;
 
-    partial void OnVolumeChanged(double value) => _service.SetAppVolume(Exe, value);
+    partial void OnVolumeChanged(double value)
+    {
+        _service.SetAppVolume(Exe, value);
+        OnPropertyChanged(nameof(VolumeBadge));
+        OnPropertyChanged(nameof(Tooltip));
+    }
+
+    /// <summary>"40%" when the app is turned down inside its channel, empty at full volume.</summary>
+    public string VolumeBadge => Volume < 99.5 ? $"{Math.Round(Volume)}%" : "";
 
     public string Tooltip => BypassDevice != null
         ? $"{DisplayName} ({Exe}) plays straight to: {BypassDevice}"
-        : $"{DisplayName} ({Exe}){(Playing ? " · playing now" : "")}\nDrag it to another channel, click for its own volume, right-click to move it.";
+        : CaptureFailed
+        ? $"{DisplayName} ({Exe}) couldn't be captured, so it plays on the default device without the mixer. Restarting the app usually fixes it."
+        : $"{DisplayName} ({Exe}){(Playing ? " · playing now" : "")}{(Volume < 99.5 ? $" · its own volume {Math.Round(Volume)}%" : "")}\nDrag it to another channel, click for its own volume, right-click to move it.";
 
     public AppViewModel(MixerService service, string exe)
     {
@@ -304,6 +323,7 @@ public partial class AppViewModel : ObservableObject
         DisplayName = info.DisplayName;
         Playing = info.Playing;
         BypassDevice = info.BypassDevice;
+        CaptureFailed = info.CaptureFailed;
         ChannelId = info.ChannelId;
         Icon ??= AppIcons.For(info.ImagePath);
         OnPropertyChanged(nameof(Tooltip));
@@ -333,6 +353,10 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] bool startWithWindows;
     [ObservableProperty] string? collectorId;
     [ObservableProperty] bool settingsOpen;
+
+    /// <summary>Ctrl+, in the main window.</summary>
+    [RelayCommand]
+    void ToggleSettings() => SettingsOpen = !SettingsOpen;
 
     public MainViewModel(MixerService service, System.Windows.Threading.Dispatcher dispatcher)
     {
@@ -393,7 +417,8 @@ public partial class MainViewModel : ObservableObject
             ch.Level = Meter.Fall(ch.Level, Meter.ToFraction(peak));
             foreach (var s in ch.Sends)
             {
-                double send = s.Muted ? 0 : peak * MixerService.ToGain(s.Volume);
+                // a muted output plays nothing, so its cells show no signal either
+                double send = s.Muted || s.Mix.Muted ? 0 : peak * MixerService.ToGain(s.Volume);
                 s.Level = Meter.Fall(s.Level, Meter.ToFraction(send));
             }
         }
@@ -458,11 +483,25 @@ public partial class MainViewModel : ObservableObject
     {
         var collector = Service.CollectorId;
         var outputs = Service.RenderDevices.Where(d => d.Id != collector).Select(d => new DeviceOption(d.Id, d.Name)).ToList();
-        // Keep configured-but-unplugged devices selectable so the choice is not lost
+        // Remember each output's device name while it is plugged in, so an unplugged one can still be named
+        bool renamed = false;
         foreach (var m in Service.Config.Mixes)
-            if (m.OutputDeviceId != null && outputs.All(o => o.Id != m.OutputDeviceId))
-                outputs.Add(new DeviceOption(m.OutputDeviceId, "Device not connected"));
+            if (outputs.FirstOrDefault(o => o.Id == m.OutputDeviceId) is { } live && m.OutputDeviceName != live.Name)
+            {
+                m.OutputDeviceName = live.Name;
+                renamed = true;
+            }
+        if (renamed) Service.Save();
         Replace(OutputDevices, outputs);
+        // Each output keeps its own unplugged device selectable (so the choice is not lost), without offering it to the others
+        foreach (var m in Mixes)
+        {
+            var cfg = Service.Config.Mixes.FirstOrDefault(x => x.Id == m.Id);
+            var own = cfg?.OutputDeviceId is { } id && outputs.All(o => o.Id != id)
+                ? new DeviceOption(id, cfg.OutputDeviceName is { } known ? $"{known} (not connected)" : "Device not connected")
+                : null;
+            Replace(m.Devices, own == null ? outputs : [.. outputs, own]);
+        }
         Replace(InputDevices, Service.InputDevices.Select(d => new DeviceOption(d.Id, d.Name)));
         Replace(CollectorDevices, Service.RenderDevices.Select(d => new DeviceOption(d.Id, d.Name)));
 
@@ -483,8 +522,9 @@ public partial class MainViewModel : ObservableObject
         foreach (var m in Mixes)
         {
             var active = Service.ActiveDeviceOf(m.Id);
+            m.IsOffline = active == null;
             m.ActiveNote = active == null
-                ? "Not connected, nothing is playing"
+                ? "Nothing plays here" // the device box already says it is not connected
                 : active != m.OutputDeviceId
                     ? $"Playing on fallback: {Service.RenderDevices.FirstOrDefault(d => d.Id == active)?.Name ?? active}"
                     : "";
@@ -527,6 +567,7 @@ public partial class MainViewModel : ObservableObject
         Mixes.Remove(mix);
         foreach (var ch in Channels)
             if (ch.Sends.FirstOrDefault(s => s.Mix == mix) is { } s) ch.Sends.Remove(s);
+        RefreshFlyout();
     }
 
     public void AddAppChannel(string icon)
@@ -551,6 +592,7 @@ public partial class MainViewModel : ObservableObject
         if (m == null) return;
         var vm = new MixViewModel(this, m, Mixes.Count);
         Mixes.Add(vm);
+        Replace(vm.Devices, OutputDevices);
         foreach (var ch in Channels)
         {
             var c = Service.Config.Channels.First(x => x.Id == ch.Id);

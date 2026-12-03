@@ -9,7 +9,7 @@
 <style>
   :root {
     --bg: #0E1014; --surface: #161920; --surface2: #1E222B; --track: #2A2F3B; --border: #242935;
-    --text: #E8EAF0; --subtle: #8A90A0; --faint: #5D6372; --brand: #2DD4BF; --danger: #F25F5C; --warn: #F5B841;
+    --text: #E8EAF0; --subtle: #8A90A0; --faint: #858B9B; --brand: #2DD4BF; --danger: #F25F5C; --warn: #F5B841;
     --accent: #A78BFA;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -19,6 +19,7 @@
   .logo { width: 28px; height: 28px; flex: none; }
   h1 { font-size: 20px; margin: 0; font-weight: 600; flex: 1; }
   .conn { font-size: 12px; color: var(--subtle); display: flex; align-items: center; gap: 6px; }
+  /* unslop-anything-ignore status-dot */ /* connection status, always next to its "connected"/"disconnected" text */
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
   .dot.ok { background: #3DDC97; } .dot.bad { background: var(--danger); }
 
@@ -46,11 +47,25 @@
   .slider .thumb { position: absolute; top: 12px; left: calc(10px + (100% - 20px) * var(--v) / 100); width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--surface); }
   .muted .slider { opacity: .4; }
 
-  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--subtle); font-weight: 600; margin: 18px 0 8px; }
+  h2 { font-size: 14px; color: var(--subtle); font-weight: 600; margin: 18px 0 8px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip { border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 9px 14px; border-radius: 20px; font: inherit; font-size: 14px; }
   .chip.on { border-color: var(--brand); color: var(--brand); }
   .msg { text-align: center; color: var(--subtle); padding: 40px 12px; }
+
+  button, .slider { cursor: pointer; }
+  :focus { outline: none; }
+  button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  /* the real control: a native range under the drawn one, so screen readers (iOS VoiceOver too) can adjust it */
+  .slider input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+  .slider:has(input:focus-visible) .thumb { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--text); }
+  .mute svg { width: 20px; height: 20px; display: block; margin: auto; }
+  /* while the PC is out of reach the controls can't do anything, so they say so */
+  .offline #app { opacity: .35; pointer-events: none; }
+  .offline-note { display: none; margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; font-size: 13px;
+                  background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
+  .offline .offline-note { display: block; }
+  @media (prefers-reduced-motion: reduce) { .slider .meter { transition: none; } }
 </style>
 </head>
 <body>
@@ -65,6 +80,7 @@
   <div class="conn"><div class="dot" id="dot"></div><span id="connText">connecting…</span></div>
 </header>
 
+<div class="offline-note" role="status">MixDeck can't be reached. Reconnecting… Check that the PC is on and MixDeck is running.</div>
 <div id="app"><div class="msg">Connecting to MixDeck…</div></div>
 
 <script>
@@ -96,7 +112,16 @@ function connect() {
 function setConn(ok) {
   document.getElementById("dot").className = "dot " + (ok ? "ok" : "bad");
   document.getElementById("connText").textContent = ok ? "connected" : "disconnected";
+  // only after the first state arrived: before that the "Connecting…" message says enough
+  document.body.classList.toggle("offline", !ok && state !== null);
+  app.inert = !ok && state !== null; // keyboard and screen readers skip the dimmed controls too
+  if (!ok) dragging.clear();
 }
+
+const SPEAKER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" stroke-linecap="round"/></svg>';
+const SPEAKER_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9.5l5 5M22 9.5l-5 5" stroke-linecap="round"/></svg>';
+const muteButton = (attr, id, muted, label) =>
+  `<button class="mute ${muted ? "on" : ""}" ${attr}="${id}" data-focus="${attr}-${id}" aria-pressed="${muted}" aria-label="${esc(label)}">${muted ? SPEAKER_OFF : SPEAKER}</button>`;
 
 function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
 
@@ -109,16 +134,16 @@ function render() {
   document.documentElement.style.setProperty("--accent", mix?.accent || "#A78BFA");
 
   let html = '<div class="tabs">' + state.mixes.map(m =>
-    `<button class="tab ${m.id === mixId ? "on" : ""}" style="--accent:${m.accent}" data-mix="${m.id}">${esc(m.name)}</button>`).join("") + "</div>";
+    `<button class="tab ${m.id === mixId ? "on" : ""}" style="--accent:${m.accent}" data-mix="${m.id}" data-focus="tab-${m.id}" aria-pressed="${m.id === mixId}">${esc(m.name)}</button>`).join("") + "</div>";
 
   if (mix) html += `
     <div class="card ${mix.muted ? "muted" : ""}">
       <div class="row">
         <div class="name"><b>Whole output: ${esc(mix.name)}</b></div>
         <span class="pct" id="pct-mix">${mix.volume}%</span>
-        <button class="mute ${mix.muted ? "on" : ""}" data-mute-mix="${mix.id}" aria-label="Mute output">${mix.muted ? "🔇" : "🔊"}</button>
+        ${muteButton("data-mute-mix", mix.id, mix.muted, `Mute ${mix.name}`)}
       </div>
-      ${slider("mix", mix.volume)}
+      ${slider("mix", mix.volume, `${mix.name} volume`)}
     </div>`;
 
   html += state.channels.map(c => {
@@ -129,27 +154,30 @@ function render() {
     return `
     <div class="card ${off ? "muted" : ""}">
       <div class="row">
-        <div class="tile" style="background:${c.color}2e;color:${c.color}">${esc(c.name[0] || "?")}</div>
+        <div class="tile" style="background:${c.color}2e;color:${c.color}" aria-hidden="true">${esc(c.name[0] || "?")}</div>
         <div class="name"><b>${esc(c.name)}</b><small>${esc(c.muted ? "muted on all outputs" : apps)}</small></div>
         <span class="pct" id="pct-${c.id}">${s.volume}%</span>
-        <button class="mute ${s.muted ? "on" : ""}" data-mute-send="${c.id}" aria-label="Mute channel">${s.muted ? "🔇" : "🔊"}</button>
+        ${muteButton("data-mute-send", c.id, s.muted, `Mute ${c.name} on ${mix.name}`)}
       </div>
-      ${slider(c.id, s.volume)}
+      ${slider(c.id, s.volume, `${c.name} on ${mix.name}`)}
     </div>`;
   }).join("");
 
   if (state.profiles.length) html += "<h2>Profiles</h2><div class=\"chips\">" + state.profiles.map(p =>
-    `<button class="chip ${p.active ? "on" : ""}" data-profile="${p.id}">${esc(p.name)}</button>`).join("") + "</div>";
+    `<button class="chip ${p.active ? "on" : ""}" data-profile="${p.id}" data-focus="profile-${p.id}" aria-pressed="${p.active}">${esc(p.name)}</button>`).join("") + "</div>";
 
-  // Re-render without disturbing a slider that is being dragged
+  // Re-render without disturbing a slider that is being dragged, and keep keyboard/screen-reader focus where it was
   if (dragging.size) return;
+  const focused = document.activeElement?.dataset?.focus;
   app.innerHTML = html;
   bind();
+  if (focused) app.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
 }
 
-function slider(key, value) {
-  return `<div class="slider" data-key="${key}" id="slider-${key}" style="--v:${value}"><div class="track"></div><div class="fill"></div>` +
-         `<div class="meter"></div><div class="thumb"></div></div>`;
+function slider(key, value, label) {
+  return `<div class="slider" data-key="${key}" id="slider-${key}" style="--v:${value}">` +
+         `<div class="track"></div><div class="fill"></div><div class="meter"></div><div class="thumb"></div>` +
+         `<input type="range" min="0" max="100" value="${value}" data-focus="slider-${key}" aria-label="${esc(label)}" aria-valuetext="${value}%"></div>`;
 }
 
 function bind() {
@@ -164,11 +192,13 @@ function bind() {
   app.querySelectorAll("[data-profile]").forEach(b => b.onclick = () => send({ type: "profile", profile: b.dataset.profile }));
   app.querySelectorAll(".slider").forEach(el => {
     const key = el.dataset.key;
+    const input = el.querySelector("input");
     let last = 0;
-    const set = (e, final) => {
-      const r = el.getBoundingClientRect();
-      const v = Math.round(Math.max(0, Math.min(100, (e.clientX - r.left - 10) / (r.width - 20) * 100)));
+    const set = (e, final) => apply(Math.round(Math.max(0, Math.min(100, (e.clientX - el.getBoundingClientRect().left - 10) / (el.getBoundingClientRect().width - 20) * 100))), final);
+    const apply = (v, final) => {
       el.style.setProperty("--v", v);
+      input.value = v;
+      input.setAttribute("aria-valuetext", v + "%");
       const pct = document.getElementById(key === "mix" ? "pct-mix" : "pct-" + key); if (pct) pct.textContent = v + "%";
       const now = performance.now();
       if (!final && now - last < 50) return; // throttle while dragging
@@ -179,6 +209,7 @@ function bind() {
     el.onpointerdown = e => { dragging.add(key); el.setPointerCapture(e.pointerId); set(e); };
     el.onpointermove = e => { if (dragging.has(key)) set(e); };
     el.onpointerup = el.onpointercancel = e => { if (!dragging.has(key)) return; set(e, true); dragging.delete(key); setTimeout(render, 150); };
+    input.oninput = () => apply(Number(input.value), true); // keyboard and screen readers
   });
 }
 

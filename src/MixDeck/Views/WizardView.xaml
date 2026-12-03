@@ -21,6 +21,30 @@
             <Setter Property="LineHeight" Value="20" />
             <Setter Property="Margin" Value="0,0,0,16" />
         </Style>
+        <Style x:Key="FlowHead" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+        <Style x:Key="FlowItem" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Margin" Value="0,0,0,5" />
+            <Setter Property="Foreground" Value="{StaticResource SubtleText}" />
+        </Style>
+        <Style x:Key="FlowGlyph" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Width" Value="22" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="FlowArrow" TargetType="TextBlock">
+            <Setter Property="Text" Value="&#xE72A;" />
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Foreground" Value="{StaticResource FaintText}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,26,0,0" />
+        </Style>
         <Style x:Key="Check" TargetType="Border">
             <Setter Property="Background" Value="{StaticResource Surface2Bg}" />
             <Setter Property="CornerRadius" Value="10" />
@@ -30,12 +54,14 @@
     </UserControl.Resources>
 
     <Grid Background="#D0000000">
-        <Border Background="{StaticResource SurfaceBg}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="16"
-                Width="640" Height="480" VerticalAlignment="Center" Padding="36,32,36,24">
+        <Border x:Name="Panel" Background="{StaticResource SurfaceBg}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="16"
+                Width="640" Height="480" VerticalAlignment="Center" Padding="36,32,36,24"
+                KeyboardNavigation.TabNavigation="Cycle" AutomationProperties.Name="MixDeck setup">
             <!-- fixed size with the footer pinned to the bottom, so the buttons never move between steps -->
             <DockPanel>
                 <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                AutomationProperties.Name="{Binding WizardStep, StringFormat='Step {0} of 4', Converter={x:Static vm:Converters.Plus1}}">
                         <Ellipse Width="8" Height="8" Margin="0,0,6,0" Fill="{Binding WizardStep, Converter={x:Static vm:Converters.StepDot}, ConverterParameter=0}" />
                         <Ellipse Width="8" Height="8" Margin="0,0,6,0" Fill="{Binding WizardStep, Converter={x:Static vm:Converters.StepDot}, ConverterParameter=1}" />
                         <Ellipse Width="8" Height="8" Margin="0,0,6,0" Fill="{Binding WizardStep, Converter={x:Static vm:Converters.StepDot}, ConverterParameter=2}" />
@@ -46,9 +72,9 @@
                                 Visibility="{Binding WizardStep, Converter={x:Static vm:Converters.StepIs}, ConverterParameter=0}" />
                         <Button Content="Back" Command="{Binding WizardBackCommand}" Margin="0,0,8,0"
                                 Visibility="{Binding WizardStep, Converter={x:Static vm:Converters.PositiveToVisibility}}" />
-                        <Button Content="Next" Command="{Binding WizardNextCommand}" Style="{StaticResource PrimaryButton}"
+                        <Button x:Name="NextButton" Content="Next" Command="{Binding WizardNextCommand}" Style="{StaticResource PrimaryButton}" IsDefault="True"
                                 Visibility="{Binding IsLastWizardStep, Converter={x:Static vm:Converters.InverseBoolToVisibility}}" />
-                        <Button Content="Let's go" Command="{Binding WizardFinishCommand}" Style="{StaticResource PrimaryButton}"
+                        <Button x:Name="FinishButton" Content="Let's go" Command="{Binding WizardFinishCommand}" Style="{StaticResource PrimaryButton}" IsDefault="True"
                                 Visibility="{Binding IsLastWizardStep, Converter={x:Static vm:Converters.BoolToVisibility}}" />
                     </StackPanel>
                 </DockPanel>
@@ -58,48 +84,57 @@
                     <Image x:Name="Logo" Width="48" Height="48" HorizontalAlignment="Left" Margin="0,0,0,16" />
                     <TextBlock Style="{StaticResource Title}" Text="Welcome to MixDeck" />
                     <TextBlock Style="{StaticResource Body}"
-                               Text="MixDeck lets you set separately how loud each app is in your headphones and on your speakers. It works in three steps:" />
-                    <UniformGrid Columns="3" Margin="0,4,0,8">
-                        <Border Style="{StaticResource Check}" Margin="0,0,8,0">
-                            <StackPanel>
-                                <TextBlock Text="&#xE71D;" FontFamily="{StaticResource IconFont}" FontSize="20" Foreground="#C084FC" />
-                                <TextBlock Text="Apps" FontWeight="SemiBold" Margin="0,8,0,2" />
-                                <TextBlock Text="Spotify, your browser, Discord, games…" Foreground="{StaticResource SubtleText}" FontSize="12" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource Check}" Margin="4,0">
-                            <StackPanel>
-                                <TextBlock Text="&#xE8D6;" FontFamily="{StaticResource IconFont}" FontSize="20" Foreground="#3DDC97" />
-                                <TextBlock Text="Channels" FontWeight="SemiBold" Margin="0,8,0,2" />
-                                <TextBlock Text="You group apps, e.g. Music, Chat" Foreground="{StaticResource SubtleText}" FontSize="12" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource Check}" Margin="8,0,0,0">
-                            <StackPanel>
-                                <TextBlock Text="&#xE7F6;" FontFamily="{StaticResource IconFont}" FontSize="20" Foreground="#A78BFA" />
-                                <TextBlock Text="Outputs" FontWeight="SemiBold" Margin="0,8,0,2" />
-                                <TextBlock Text="Each channel has its own volume on each output" Foreground="{StaticResource SubtleText}" FontSize="12" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </Border>
-                    </UniformGrid>
+                               Text="Set how loud each app is in your headphones and on your speakers, separately. Music quieter in the headphones, no chat on the speakers." />
+                    <!-- The idea in one picture: the same glyphs and colours the mixer uses -->
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="40" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="40" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource FlowHead}" Text="Apps" />
+                            <TextBlock Style="{StaticResource FlowItem}" Text="Spotify" />
+                            <TextBlock Style="{StaticResource FlowItem}" Text="Discord" />
+                            <TextBlock Style="{StaticResource FlowItem}" Text="your browser" />
+                            <TextBlock Style="{StaticResource FlowItem}" Text="a game" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Style="{StaticResource FlowArrow}" />
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Style="{StaticResource FlowHead}" Text="Channels" />
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,5"><TextBlock Style="{StaticResource FlowGlyph}" Text="&#xE8D6;" Foreground="#3DDC97" /><TextBlock Text="Music" FontSize="12.5" /></StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,5"><TextBlock Style="{StaticResource FlowGlyph}" Text="&#xE8BD;" Foreground="#818CF8" /><TextBlock Text="Chat" FontSize="12.5" /></StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,5"><TextBlock Style="{StaticResource FlowGlyph}" Text="&#xE7FC;" Foreground="#F25F5C" /><TextBlock Text="Games" FontSize="12.5" /></StackPanel>
+                            <TextBlock Style="{StaticResource FlowItem}" Text="you group the apps" Foreground="{StaticResource FaintText}" Margin="0,4,0,0" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="3" Style="{StaticResource FlowArrow}" />
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Style="{StaticResource FlowHead}" Text="Outputs" />
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,5"><TextBlock Style="{StaticResource FlowGlyph}" Text="&#xE7F6;" Foreground="#A78BFA" /><TextBlock Text="Headphones" FontSize="12.5" /></StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,5"><TextBlock Style="{StaticResource FlowGlyph}" Text="&#xE7F5;" Foreground="#FBBF24" /><TextBlock Text="Speakers" FontSize="12.5" /></StackPanel>
+                            <TextBlock Style="{StaticResource FlowItem}" Text="each channel has its own volume on each" Foreground="{StaticResource FaintText}"
+                                       TextWrapping="Wrap" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </Grid>
                 </StackPanel>
 
                 <!-- Step 1: outputs -->
                 <StackPanel Visibility="{Binding WizardStep, Converter={x:Static vm:Converters.StepIs}, ConverterParameter=1}">
                     <TextBlock Style="{StaticResource Title}" Text="Where do you want to hear sound?" />
                     <TextBlock Style="{StaticResource Body}" Text="Pick a device for each output. Later you can add more outputs with the + button and set fallback devices." />
-                    <ItemsControl ItemsSource="{Binding Mixes}">
+                    <ItemsControl Focusable="False" ItemsSource="{Binding Mixes}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="vm:MixViewModel">
                                 <Border Style="{StaticResource Check}">
                                     <DockPanel>
-                                        <Border Width="32" Height="32" CornerRadius="8" Background="{Binding AccentTint}" Margin="0,0,12,0">
-                                            <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="16" Foreground="{Binding Accent}"
-                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                        </Border>
+                                        <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="17" Foreground="{Binding Accent}"
+                                                   Width="24" Margin="0,0,10,0" VerticalAlignment="Center" />
                                         <TextBlock Text="{Binding Name}" Width="120" VerticalAlignment="Center" FontWeight="SemiBold" />
-                                        <ComboBox ItemsSource="{Binding DataContext.OutputDevices, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                  DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding OutputDeviceId}" />
+                                        <ComboBox ItemsSource="{Binding Devices}"
+                                                  DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding OutputDeviceId}"
+                                                  AutomationProperties.Name="{Binding Name, StringFormat='{}{0} device'}" />
                                     </DockPanel>
                                 </Border>
                             </DataTemplate>
@@ -112,6 +147,8 @@
                     <TextBlock Style="{StaticResource Title}" Text="Collector device" />
                     <TextBlock Style="{StaticResource Body}"
                                Text="All apps play to one silent virtual output, and MixDeck captures each of them from it separately. That's why no driver has to be installed." />
+                    <TextBlock Style="{StaticResource Body}" Foreground="{StaticResource WarnBrush}" Margin="0,-8,0,16"
+                               Text="Pick a device you don't listen to. If you pick your headphones or speakers, apps play into them directly and the mixer can't control them." />
                     <Border Style="{StaticResource Check}" Visibility="{Binding CollectorFound, Converter={x:Static vm:Converters.BoolToVisibility}}">
                         <DockPanel>
                             <TextBlock Text="&#xE73E;" FontFamily="{StaticResource IconFont}" Foreground="{StaticResource OkBrush}" FontSize="16" Margin="0,0,12,0" VerticalAlignment="Center" />
@@ -122,10 +159,11 @@
                         <DockPanel>
                             <TextBlock Text="&#xE7BA;" FontFamily="{StaticResource IconFont}" Foreground="{StaticResource WarnBrush}" FontSize="16" Margin="0,0,12,0" VerticalAlignment="Top" />
                             <TextBlock TextWrapping="Wrap"
-                                       Text="The default device wasn't found (Steam Streaming Speakers comes with Steam). Install the free VB-Cable (vb-audio.com/Cable) and pick “CABLE Input” below." />
+                                       Text="Steam Streaming Speakers wasn't found (it comes with Steam). Or install the free VB-Cable (vb-audio.com/Cable) and pick “CABLE Input” below." />
                         </DockPanel>
                     </Border>
-                    <ComboBox ItemsSource="{Binding CollectorDevices}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding CollectorId}" Margin="0,4,0,0" />
+                    <ComboBox ItemsSource="{Binding CollectorDevices}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding CollectorId}" Margin="0,4,0,0"
+                              AutomationProperties.Name="Collector device" />
                 </StackPanel>
 
                 <!-- Step 3: conflicts + autostart -->

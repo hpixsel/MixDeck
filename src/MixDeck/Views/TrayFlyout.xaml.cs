@@ -59,6 +59,14 @@ public partial class TrayFlyout : Window
             Vm.ApplyProfile(p, automatic: false);
     }
 
+    // Like the Windows volume flyout: Esc puts it away
+    void Window_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != System.Windows.Input.Key.Escape) return;
+        Hide();
+        e.Handled = true;
+    }
+
     void OpenMain_Click(object sender, RoutedEventArgs e)
     {
         Hide();

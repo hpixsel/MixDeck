@@ -36,7 +36,7 @@ public partial class ProfileViewModel : ObservableObject
 
     partial void OnTriggerAppsChanged(string value)
     {
-        Config.TriggerApps = value.Split(',', ';', ' ')
+        Config.TriggerApps = value.Split(',', ';')
             .Select(a => a.Trim().ToLowerInvariant())
             .Where(a => a.Length > 0)
             .Select(a => a.EndsWith(".exe") ? a : a + ".exe")
@@ -45,8 +45,19 @@ public partial class ProfileViewModel : ObservableObject
     }
 
     [RelayCommand] void Apply() => _owner.ApplyProfile(this, automatic: false);
-    [RelayCommand] void Overwrite() => _owner.OverwriteProfile(this);
-    [RelayCommand] void Delete() => _owner.DeleteProfile(this);
+    [RelayCommand]
+    void Overwrite()
+    {
+        if (MainWindow.Confirm($"Replace the profile “{Name}” with the current settings?", "Its saved volumes and mutes are overwritten.", "Overwrite profile"))
+            _owner.OverwriteProfile(this);
+    }
+
+    [RelayCommand]
+    void Delete()
+    {
+        if (MainWindow.Confirm($"Delete the profile “{Name}”?", "Its saved volumes and the apps that switch it on are deleted. Hotkeys for it stop working.", "Delete profile"))
+            _owner.DeleteProfile(this);
+    }
 }
 
 public partial class HotkeyViewModel : ObservableObject
@@ -143,7 +154,8 @@ public partial class MainViewModel
     partial void OnFlyoutMixChanged(MixViewModel? value) => OnPropertyChanged(nameof(FlyoutSends));
     public void RefreshFlyout()
     {
-        FlyoutMix ??= Mixes.FirstOrDefault();
+        // The selected output may have been removed since the flyout was last open
+        if (FlyoutMix == null || !Mixes.Contains(FlyoutMix)) FlyoutMix = Mixes.FirstOrDefault();
         OnPropertyChanged(nameof(FlyoutSends));
     }
 
@@ -237,7 +249,7 @@ public partial class MainViewModel
         if (!automatic) { _beforeAuto = null; _autoProfile = null; }
         ApplySnapshot(vm.Config);
         SetActive(vm);
-        OsdRequested?.Invoke("", Palette.Brush("#2DD4BF"), vm.Name, automatic ? "Profile switched on automatically" : "Profile switched on", null);
+        Osd("", Palette.Brush("#2DD4BF"), vm.Name, automatic ? "Profile switched on automatically" : "Profile switched on", null);
     }
 
     void SetActive(ProfileViewModel? vm)
@@ -259,7 +271,7 @@ public partial class MainViewModel
         else if (wanted == null && _autoProfile != null)
         {
             if (_beforeAuto != null) ApplySnapshot(_beforeAuto);
-            OsdRequested?.Invoke("", Palette.Brush("#2DD4BF"), "Previous settings restored", $"The app of profile “{_autoProfile.Name}” was closed", null);
+            Osd("", Palette.Brush("#2DD4BF"), "Previous settings restored", $"The app of profile “{_autoProfile.Name}” was closed", null);
             _autoProfile = null;
             _beforeAuto = null;
             SetActive(null);

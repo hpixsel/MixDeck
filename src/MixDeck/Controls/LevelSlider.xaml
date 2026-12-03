@@ -13,8 +13,9 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- Focusable: arrows ±2, PageUp/PageDown ±10, Home/End 0/100. The ring shows for keyboard focus only, not after a click -->
         <Style x:Key="ThumbOnlySlider" TargetType="Slider">
-            <Setter Property="Focusable" Value="False" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Slider">
@@ -64,6 +65,7 @@
                 Background="{Binding Accent, ElementName=Root}" />
         <Slider x:Name="Slider" Style="{StaticResource ThumbOnlySlider}" Minimum="0" Maximum="100"
                 SmallChange="2" LargeChange="10" IsMoveToPointEnabled="True"
+                AutomationProperties.Name="{Binding (AutomationProperties.Name), ElementName=Root}"
                 Value="{Binding Value, ElementName=Root, Mode=TwoWay}" />
     </Grid>
 </UserControl>

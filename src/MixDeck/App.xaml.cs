@@ -89,8 +89,15 @@ public partial class App : Application
 
         _vm = new MainViewModel(_service, Dispatcher) { BeforeUpdateRestart = ShutdownForUpdate };
         _window = new MainWindow(this) { DataContext = _vm };
+        _window.PlaceFromConfig(_service.Config);
         _flyout = new TrayFlyout(ShowWindow) { DataContext = _vm };
         _tray = new TrayIcon(() => _flyout.Toggle(), ShowWindow, ExitApp);
+        // Hovering the tray icon tells whether audio is flowing without opening anything
+        _tray.SetStatus(_vm.StatusText);
+        _vm.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(MainViewModel.StatusText)) _tray?.SetStatus(_vm.StatusText);
+        };
         // Meters animate only while something shows them
         void MetersVisibility(object? s, DependencyPropertyChangedEventArgs a) => _vm.SetMetersActive(_window.IsVisible || _flyout.IsVisible);
         _window.IsVisibleChanged += MetersVisibility;
@@ -101,11 +108,13 @@ public partial class App : Application
         _hotkeys = new HotkeyManager();
         _hotkeys.Pressed += h => _vm.ExecuteHotkey(h);
         _vm.HotkeysChanged += RegisterHotkeys;
-        // While settings are open, recording a shortcut must not also trigger it
+        // While the settings page is in front, recording a shortcut must not also trigger it
         _vm.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(MainViewModel.SettingsOpen)) RegisterHotkeys();
         };
+        _window.Activated += (_, _) => RegisterHotkeys();
+        _window.Deactivated += (_, _) => RegisterHotkeys();
         RegisterHotkeys();
         if (!e.Args.Contains("--minimized")) ShowWindow();
     }
@@ -160,8 +169,11 @@ public partial class App : Application
     void RegisterHotkeys()
     {
         if (_hotkeys == null || _vm == null) return;
-        var active = _vm.SettingsOpen ? [] : _service!.Config.Hotkeys.Where(h => h.Gesture.Length > 0).ToList();
-        _vm.MarkFailedHotkeys(_hotkeys.Register(active));
+        // Register them all first, so a shortcut taken by another app is reported even while settings are open
+        var failed = _hotkeys.Register(_service!.Config.Hotkeys.Where(h => h.Gesture.Length > 0));
+        // Paused only while the settings page is actually in front: hidden to the tray or behind a game, they must keep working
+        if (_vm.SettingsOpen && _window!.IsActive) _hotkeys.Register([]);
+        _vm.MarkFailedHotkeys(failed);
     }
 
     const string ExitingEventName = "MixDeck.Exiting";
@@ -183,6 +195,7 @@ public partial class App : Application
         _exiting = true;
         AnnounceExit();
         Log.Write("MixDeck restarting into an update");
+        if (_window?.IsVisible == true) _window.RememberBounds();
         _tray?.Dispose();
         _hotkeys?.Dispose();
         try { _vm?.StopRemote().Wait(3000); } catch { }
@@ -195,6 +208,7 @@ public partial class App : Application
         _exiting = true;
         AnnounceExit();
         Log.Write("MixDeck exiting");
+        if (_window?.IsVisible == true) _window.RememberBounds();
         _tray?.Dispose();
         _hotkeys?.Dispose();
         try { _vm?.StopRemote().Wait(3000); } catch { }

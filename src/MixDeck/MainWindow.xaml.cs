@@ -12,6 +12,8 @@ public partial class MainWindow : Window
     readonly App _app;
     Point _dragStart;
     AppViewModel? _dragCandidate;
+    /// <summary>The "…" button whose menu opened a dialog; it gets focus back when the dialog closes.</summary>
+    UIElement? _returnFocus;
 
     MainViewModel Vm => (MainViewModel)DataContext;
 
@@ -21,7 +23,19 @@ public partial class MainWindow : Window
         InitializeComponent();
         Icon = AppIcon.CreateImage(64);
         Logo.Source = AppIcon.CreateImage(64);
-        SourceInitialized += (_, _) => TintTitleBar();
+        // High Contrast keeps the system title bar
+        SourceInitialized += (_, _) => { if (!SystemParameters.HighContrast) TintTitleBar(); };
+        FxLayer.Closed += ReturnFocus;
+        // A screen reader "pressed" an app chip (an event attribute inside the chip template breaks WPF's connection ids)
+        AddHandler(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, new RoutedEventHandler(Chip_Click));
+        SettingsLayer.IsVisibleChanged += (_, _) => { if (!SettingsLayer.IsVisible) ReturnFocus(); };
+    }
+
+    void ReturnFocus()
+    {
+        if (!IsVisible) return;
+        (_returnFocus ?? SettingsToggle).Focus();
+        _returnFocus = null;
     }
 
     /// <summary>Windows 11: paint the title bar in the window background colour so the chrome blends in.</summary>
@@ -43,9 +57,39 @@ public partial class MainWindow : Window
         if (!_app.IsExiting)
         {
             e.Cancel = true;
+            RememberBounds();
             Hide();
         }
         base.OnClosing(e);
+    }
+
+    /// <summary>Puts the window where it was last time, if that spot is still on a screen.</summary>
+    public void PlaceFromConfig(Model.AppConfig cfg)
+    {
+        if (cfg.WindowBounds is not [var left, var top, var width, var height]) return;
+        // Keep the title bar reachable: at least 100×40 DIPs of it must land on the virtual desktop
+        var screen = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
+                              SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+        var title = new Rect(left, top, width, 40);
+        title.Intersect(screen);
+        if (title.IsEmpty || title.Width < 100 || title.Height < 40) return;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Left = left;
+        Top = top;
+        Width = Math.Max(MinWidth, width);
+        Height = Math.Max(MinHeight, height);
+        if (cfg.WindowMaximized) WindowState = WindowState.Maximized;
+    }
+
+    /// <summary>Stores the window's normal (un-maximised) bounds in the config.</summary>
+    public void RememberBounds()
+    {
+        if (DataContext is not MainViewModel vm || !IsLoaded) return;
+        var b = WindowState == WindowState.Normal ? new Rect(Left, Top, ActualWidth, ActualHeight) : RestoreBounds;
+        if (b.IsEmpty) return;
+        vm.Service.Config.WindowBounds = [b.Left, b.Top, b.Width, b.Height];
+        vm.Service.Config.WindowMaximized = WindowState == WindowState.Maximized;
+        vm.Service.Save();
     }
 
     #region Drag & drop of app chips between channels
@@ -73,9 +117,38 @@ public partial class MainWindow : Window
         // Released without dragging: it was a click, so show this app's own volume
         if (_dragCandidate == null || (sender as FrameworkElement)?.DataContext is not AppViewModel app) return;
         _dragCandidate = null;
+        OpenAppVolume((FrameworkElement)sender, app, keyboard: false);
+        e.Handled = true;
+    }
+
+    void Chip_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Enter or Key.Space) || (sender as FrameworkElement)?.DataContext is not AppViewModel app) return;
+        OpenAppVolume((FrameworkElement)sender, app, keyboard: true);
+        e.Handled = true;
+    }
+
+    /// <summary>A screen reader "pressed" the chip (see Controls.Chip).</summary>
+    void Chip_Click(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is not Controls.Chip { DataContext: AppViewModel app } chip) return;
+        OpenAppVolume(chip, app, keyboard: true);
+        e.Handled = true;
+    }
+
+    void OpenAppVolume(FrameworkElement chip, AppViewModel app, bool keyboard)
+    {
         AppVolumePopup.DataContext = app;
-        AppVolumePopup.PlacementTarget = (UIElement)sender;
+        AppVolumePopup.PlacementTarget = chip;
         AppVolumePopup.IsOpen = true;
+        if (keyboard) Dispatcher.BeginInvoke(AppVolumeSlider.FocusKnob, System.Windows.Threading.DispatcherPriority.Input);
+    }
+
+    void AppVolumePopup_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape) return;
+        AppVolumePopup.IsOpen = false;
+        (AppVolumePopup.PlacementTarget as UIElement)?.Focus();
         e.Handled = true;
     }
 
@@ -147,7 +220,9 @@ public partial class MainWindow : Window
         var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
         menu.Items.Add(new MenuItem { Header = "Fallback devices (used when the main one is unplugged)", IsEnabled = false });
         var fallbacks = mix.Fallbacks;
-        foreach (var dev in Vm.OutputDevices.Where(d => d.Id != null && d.Id != mix.OutputDeviceId))
+        // Unplugged fallbacks stay listed so they can still be unticked
+        var missing = fallbacks.Where(id => Vm.OutputDevices.All(d => d.Id != id)).Select(id => new DeviceOption(id, "Fallback device (not connected)"));
+        foreach (var dev in Vm.OutputDevices.Concat(missing).Where(d => d.Id != null && d.Id != mix.OutputDeviceId))
         {
             int order = fallbacks.ToList().IndexOf(dev.Id!);
             var item = new MenuItem
@@ -161,11 +236,15 @@ public partial class MainWindow : Window
             menu.Items.Add(item);
         }
         menu.Items.Add(new Separator());
-        var fx = new MenuItem { Header = "EQ and hearing protection…" };
-        fx.Click += (_, _) => Vm.OpenOutputFx(mix);
+        var fx = new MenuItem { Header = "EQ and limiter…" };
+        fx.Click += (_, _) => { _returnFocus = button; Vm.OpenOutputFx(mix); };
         menu.Items.Add(fx);
-        var delete = new MenuItem { Header = "Remove output", IsEnabled = Vm.Mixes.Count > 1 };
-        delete.Click += (_, _) => mix.DeleteCommand.Execute(null);
+        var delete = new MenuItem { Header = "Remove output…", IsEnabled = Vm.Mixes.Count > 1 };
+        delete.Click += (_, _) =>
+        {
+            if (Confirm($"Remove the output “{mix.Name}”?", "Every channel's volume on it, its EQ and its fallback devices are deleted.", "Remove output"))
+                mix.DeleteCommand.Execute(null);
+        };
         menu.Items.Add(delete);
         menu.IsOpen = true;
     }
@@ -178,17 +257,23 @@ public partial class MainWindow : Window
         if (ch.IsInput)
         {
             var fx = new MenuItem { Header = "Microphone effects…" };
-            fx.Click += (_, _) => Vm.OpenInputFx(ch);
+            fx.Click += (_, _) => { _returnFocus = button; Vm.OpenInputFx(ch); };
             menu.Items.Add(fx);
         }
         var duck = new MenuItem { Header = "Auto-ducking…" };
-        duck.Click += (_, _) => Vm.OpenSettings("ducking");
+        duck.Click += (_, _) => { _returnFocus = button; Vm.OpenSettings("ducking"); };
         menu.Items.Add(duck);
         if (ch.CanDelete)
         {
             menu.Items.Add(new Separator());
-            var delete = new MenuItem { Header = "Remove channel" };
-            delete.Click += (_, _) => ch.DeleteCommand.Execute(null);
+            var delete = new MenuItem { Header = "Remove channel…" };
+            delete.Click += (_, _) =>
+            {
+                string detail = ch.IsInput
+                    ? "Its volumes on every output and its microphone effects are deleted."
+                    : "Its apps go back to System, and its volumes on every output are deleted.";
+                if (Confirm($"Remove the channel “{ch.Name}”?", detail, "Remove channel")) ch.DeleteCommand.Execute(null);
+            };
             menu.Items.Add(delete);
         }
         menu.IsOpen = true;
@@ -231,6 +316,9 @@ public partial class MainWindow : Window
     #endregion
 
     void UpdateBadge_Click(object sender, RoutedEventArgs e) => Vm.OpenSettings("updates");
+
+    /// <summary>Asks before something that can't be undone; the question names what goes.</summary>
+    public static bool Confirm(string question, string detail, string action) => Views.ConfirmDialog.Ask(question, detail, action);
 
     void InlineEdit_KeyDown(object sender, KeyEventArgs e)
     {

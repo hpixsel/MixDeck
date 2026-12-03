@@ -10,7 +10,8 @@ namespace MixDeck.Audio;
 public sealed record DeviceInfo(string Id, string Name);
 
 /// <param name="BypassDevice">Set when the app plays straight to a real device, past the mixer.</param>
-public sealed record AppInfo(string Exe, string DisplayName, string? ImagePath, string ChannelId, bool Playing, string? BypassDevice);
+/// <param name="CaptureFailed">Every process of the app refused capture; retried when the app restarts.</param>
+public sealed record AppInfo(string Exe, string DisplayName, string? ImagePath, string ChannelId, bool Playing, string? BypassDevice, bool CaptureFailed = false);
 
 public enum StatusLevel { Ok, Warning, Error }
 public enum StatusFix { None, OpenSettings, ApplyDefault }
@@ -756,7 +757,8 @@ public sealed class MixerService : IDisposable
         lock (_gate)
         {
             foreach (var g in roots.GroupBy(pid => table[pid].Exe))
-                apps.Add(new AppInfo(g.Key, DisplayName(g.First(), g.Key), _imagePaths.GetValueOrDefault(g.Key), ChannelFor(g.Key), g.Any(p => onCollector[p]), null));
+                apps.Add(new AppInfo(g.Key, DisplayName(g.First(), g.Key), _imagePaths.GetValueOrDefault(g.Key), ChannelFor(g.Key), g.Any(p => onCollector[p]), null,
+                    g.All(_failed.Contains)));
             foreach (var (exe, device) in bypass)
                 if (apps.All(a => a.Exe != exe))
                     apps.Add(new AppInfo(exe, DisplayName(table.First(t => t.Value.Exe == exe).Key, exe), _imagePaths.GetValueOrDefault(exe), ChannelFor(exe), true, device));

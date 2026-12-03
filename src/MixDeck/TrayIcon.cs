@@ -29,6 +29,13 @@ sealed class TrayIcon : IDisposable
         _icon.MouseDoubleClick += (_, e) => { if (e.Button == MouseButtons.Left) show(); };
     }
 
+    /// <summary>Hover text: "MixDeck" plus the health line (Windows caps it at 127 characters).</summary>
+    public void SetStatus(string status)
+    {
+        var text = string.IsNullOrWhiteSpace(status) ? "MixDeck" : $"MixDeck · {status}";
+        _icon.Text = text.Length > 127 ? text[..126] + "…" : text;
+    }
+
     public void Dispose()
     {
         _icon.Visible = false;

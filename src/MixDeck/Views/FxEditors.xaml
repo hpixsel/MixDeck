@@ -40,11 +40,11 @@
     <Grid>
         <!-- ===== Microphone effects ===== -->
         <Grid Background="#B0000000" Visibility="{Binding InputFxEditor, Converter={x:Static vm:Converters.NotNullToVisibility}}"
-              MouseDown="Backdrop_MouseDown">
-            <Border Style="{StaticResource Dialog}" DataContext="{Binding InputFxEditor}" MouseDown="Dialog_MouseDown">
+              MouseDown="Backdrop_MouseDown" IsVisibleChanged="Layer_IsVisibleChanged">
+            <Border Style="{StaticResource Dialog}" KeyboardNavigation.TabNavigation="Cycle" DataContext="{Binding InputFxEditor}" MouseDown="Dialog_MouseDown">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,4">
-                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Click="Close_Click" ToolTip="Close">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Click="Close_Click" ToolTip="Close (Esc)" AutomationProperties.Name="Close">
                             <TextBlock Text="&#xE711;" FontFamily="{StaticResource IconFont}" FontSize="12" />
                         </Button>
                         <TextBlock FontFamily="{StaticResource DisplayFont}" FontSize="18" FontWeight="SemiBold">
@@ -106,11 +106,11 @@
 
         <!-- ===== Output EQ / limiter ===== -->
         <Grid Background="#B0000000" Visibility="{Binding OutputFxEditor, Converter={x:Static vm:Converters.NotNullToVisibility}}"
-              MouseDown="Backdrop_MouseDown">
-            <Border Style="{StaticResource Dialog}" DataContext="{Binding OutputFxEditor}" MouseDown="Dialog_MouseDown">
+              MouseDown="Backdrop_MouseDown" IsVisibleChanged="Layer_IsVisibleChanged">
+            <Border Style="{StaticResource Dialog}" KeyboardNavigation.TabNavigation="Cycle" DataContext="{Binding OutputFxEditor}" MouseDown="Dialog_MouseDown">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,4">
-                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Click="Close_Click" ToolTip="Close">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Click="Close_Click" ToolTip="Close (Esc)" AutomationProperties.Name="Close">
                             <TextBlock Text="&#xE711;" FontFamily="{StaticResource IconFont}" FontSize="12" />
                         </Button>
                         <TextBlock FontFamily="{StaticResource DisplayFont}" FontSize="18" FontWeight="SemiBold">
@@ -162,9 +162,9 @@
 
                     <Border Style="{StaticResource Option}">
                         <StackPanel>
-                            <CheckBox Content="Hearing protection (limiter)" IsChecked="{Binding Limiter}" FontWeight="SemiBold" />
+                            <CheckBox Content="Peak limiter" IsChecked="{Binding Limiter}" FontWeight="SemiBold" />
                             <TextBlock Style="{StaticResource Help}" Margin="28,2,0,0"
-                                       Text="Sudden very loud sounds are turned down instead of distorting. Recommended, especially for headphones." />
+                                       Text="Sudden peaks are turned down instead of distorting. It does not limit how loud you set the output, so keep that comfortable." />
                         </StackPanel>
                     </Border>
                 </StackPanel>

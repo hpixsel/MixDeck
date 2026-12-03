@@ -5,12 +5,23 @@
         <ResourceDictionary Source="Colors.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
+    <!-- Keyboard focus: a brand ring just outside the control (only shown for keyboard focus, never on click) -->
+    <Style x:Key="FocusRing">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Border Margin="-3" CornerRadius="10" BorderThickness="2" BorderBrush="{StaticResource BrandBrush}" SnapsToDevicePixels="True" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Speaker toggle: crossed red speaker on a red tint when muted -->
     <Style x:Key="MuteToggle" TargetType="ToggleButton">
         <Setter Property="Width" Value="32" />
         <Setter Property="Height" Value="32" />
         <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="Focusable" Value="False" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
         <Setter Property="ToolTip" Value="Mute" />
         <Setter Property="Template">
             <Setter.Value>
@@ -41,6 +52,7 @@
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Padding" Value="18,7" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
@@ -61,7 +73,7 @@
         <Setter Property="Width" Value="32" />
         <Setter Property="Height" Value="32" />
         <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="Focusable" Value="False" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
         <Setter Property="Foreground" Value="{StaticResource SubtleText}" />
         <Setter Property="Template">
             <Setter.Value>
@@ -82,6 +94,7 @@
 
     <Style x:Key="SurfaceButton" TargetType="ButtonBase">
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
         <Setter Property="Foreground" Value="{StaticResource SubtleText}" />
         <Setter Property="Background" Value="{StaticResource SurfaceBg}" />
         <Setter Property="Template">
@@ -109,10 +122,11 @@
         <Setter Property="FontSize" Value="14" />
         <Setter Property="CaretBrush" Value="{StaticResource TextBrush}" />
         <Setter Property="ToolTip" Value="Click to rename" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
-                    <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Padding="4,2">
+                    <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Padding="3,1" BorderThickness="1" BorderBrush="Transparent">
                         <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -121,6 +135,7 @@
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="{StaticResource WindowBg}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource BrandBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

@@ -99,7 +99,7 @@ public partial class MainViewModel : IRemoteBridge
     {
         using var gen = new QRCodeGenerator();
         using var data = gen.CreateQrCode(text, QRCodeGenerator.ECCLevel.M);
-        var png = new PngByteQRCode(data).GetGraphic(8, [232, 234, 240], [22, 25, 32]);
+        var png = new PngByteQRCode(data).GetGraphic(8, [14, 16, 20], [232, 234, 240]); // dark modules on light: some phone cameras can't read inverted codes
         var img = new BitmapImage();
         img.BeginInit();
         img.StreamSource = new MemoryStream(png);

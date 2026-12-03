@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.4.0
+
+**Clearer mixer**
+- The channel × output matrix is lighter: one surface per channel row, output columns separated by thin lines under their headers, and the row lights up while hovered or focused. The whole row is the drop target for dragged apps.
+- An unplugged output keeps its device's name ("XGIMI (not connected)"), says "Nothing plays here", and its column fades; the tray mixer shows the same note.
+- Each output's device list offers only its own unplugged device, not every other output's. Long device names end in "…".
+- App chips show their own volume when it is turned down ("40%") and warn when MixDeck couldn't capture the app.
+- The tray icon's tooltip shows MixDeck's status.
+- Tray mixer: output tabs share the width evenly and long names end in "…"; outputs or channels that are muted or unplugged fade.
+- Removing an output, channel or profile asks first, in a dark dialog where Cancel is the default.
+- New first-run welcome showing how apps, channels and outputs connect; the collector step warns not to pick real speakers.
+
+**Keyboard and screen readers**
+- Every slider, mute button and menu button can be reached with Tab and shows a focus ring. Sliders: arrows, Page Up/Down, Home/End, M to mute, 0 for 100%.
+- App chips: Enter opens the app's own volume, Shift+F10 the "Move to" menu.
+- Ctrl+, opens Settings; Esc closes Settings, the effects dialogs and the tray mixer, and focus goes back where it was.
+- Every control has a name for Narrator ("Mute Chat on Headphones", "Music on Monitor"…).
+- Phone remote: sliders work with VoiceOver/TalkBack and the keyboard, mute buttons are named, and controls are disabled while the PC can't be reached.
+
+**Fixes**
+- Hotkeys stopped working while Settings was open even when the window was hidden in the tray.
+- "Shortcut taken by another app" wasn't reported while Settings was open.
+- Profile trigger apps with spaces in their name ("League of Legends.exe") were split into several.
+- Profile switch popups now respect the on-screen popup setting.
+- The tray mixer switches to another output when its output is removed.
+- A failed update check could leave an older update installable.
+- The main window opens where you left it (size, position, maximised).
+- Faint text has more contrast.
+
 ## 0.3.3
 
 - **Games launched from Steam (or any other app MixDeck already captures) had no sound.** A process was skipped when one of its ancestors was being captured, assuming the ancestor's loopback tree covers it; it doesn't for processes started later. Now only helper processes of the same app are skipped (e.g. browser tabs), so a game gets its own capture and its own channel.

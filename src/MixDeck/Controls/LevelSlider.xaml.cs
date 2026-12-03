@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 
@@ -8,6 +9,7 @@ namespace MixDeck.Controls;
 /// <summary>
 /// Volume slider that also shows the live signal: the translucent fill is the volume setting,
 /// the solid bar inside it is what is actually playing. Wheel adjusts, double-click resets to 100%.
+/// Keyboard: arrows/PageUp/PageDown/Home/End adjust (built into Slider), M mutes, 0 resets to 100%.
 /// </summary>
 public partial class LevelSlider : UserControl
 {
@@ -19,7 +21,8 @@ public partial class LevelSlider : UserControl
         nameof(Level), typeof(double), typeof(LevelSlider), new PropertyMetadata(0.0, (d, _) => ((LevelSlider)d).UpdateBars()));
 
     public static readonly DependencyProperty IsMutedProperty = DependencyProperty.Register(
-        nameof(IsMuted), typeof(bool), typeof(LevelSlider), new PropertyMetadata(false, (d, _) => ((LevelSlider)d).UpdateBars()));
+        nameof(IsMuted), typeof(bool), typeof(LevelSlider),
+        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (d, _) => ((LevelSlider)d).UpdateBars()));
 
     public static readonly DependencyProperty AccentProperty = DependencyProperty.Register(
         nameof(Accent), typeof(Brush), typeof(LevelSlider), new PropertyMetadata(Brushes.White));
@@ -39,7 +42,18 @@ public partial class LevelSlider : UserControl
             Value = 100;
             e.Handled = true;
         };
+        Slider.KeyDown += (_, e) =>
+        {
+            // M only where the slider has a mute to toggle (the per-app popup has none)
+            if (e.Key == Key.M && Keyboard.Modifiers == ModifierKeys.None && BindingOperations.IsDataBound(this, IsMutedProperty)) IsMuted = !IsMuted;
+            else if (e.Key is Key.D0 or Key.NumPad0) Value = 100;
+            else return;
+            e.Handled = true;
+        };
     }
+
+    /// <summary>Puts keyboard focus on the slider itself (the wrapper is not a tab stop).</summary>
+    public void FocusKnob() => Slider.Focus();
 
     void OnWheel(object sender, MouseWheelEventArgs e)
     {

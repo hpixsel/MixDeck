@@ -84,6 +84,8 @@ public sealed class MixConfig
     public string Name { get; set; } = "";
     public string Icon { get; set; } = "headphones";
     public string? OutputDeviceId { get; set; }
+    /// <summary>Last seen name of <see cref="OutputDeviceId"/>, so an unplugged device can still be named in the UI.</summary>
+    public string? OutputDeviceName { get; set; }
     /// <summary>Used in order when <see cref="OutputDeviceId"/> is unplugged; switches back when it returns.</summary>
     public List<string> FallbackDeviceIds { get; set; } = [];
     public OutputFxConfig Fx { get; set; } = new();
@@ -150,6 +152,9 @@ public sealed class AppConfig
     /// <summary>Smaller buffers (≈75 ms end to end instead of ≈90 ms); may crackle on a busy PC. Applied on restart.</summary>
     public bool LowLatency { get; set; }
     public RemoteConfig Remote { get; set; } = new();
+    /// <summary>Main window left, top, width, height (DIPs) when last hidden; null = centred default.</summary>
+    public double[]? WindowBounds { get; set; }
+    public bool WindowMaximized { get; set; }
     /// <summary>Where new versions come from: a GitHub repository URL (Releases) or a folder. Empty = no update checks.</summary>
     public string? UpdateSource { get; set; } = "https://github.com/hpixsel/MixDeck";
 }

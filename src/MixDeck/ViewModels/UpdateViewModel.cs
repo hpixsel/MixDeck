@@ -54,7 +54,12 @@ public partial class MainViewModel
         UpdateStatus = $"Downloading version {_updater.AvailableVersion}…";
         try
         {
-            await _updater.InstallAsync(UpdateSource, () => BeforeUpdateRestart?.Invoke());
+            if (!await _updater.InstallAsync(UpdateSource, () => BeforeUpdateRestart?.Invoke()))
+            {
+                UpdateAvailable = false;
+                UpdateStatus = "There is no update to install. Check again.";
+                UpdateBusy = false;
+            }
         }
         catch (Exception ex)
         {

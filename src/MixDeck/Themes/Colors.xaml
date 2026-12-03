@@ -7,11 +7,14 @@
     <SolidColorBrush x:Key="SurfaceBg" Color="#161920" />
     <SolidColorBrush x:Key="Surface2Bg" Color="#1E222B" />
     <SolidColorBrush x:Key="HoverBg" Color="#252A35" />
+    <!-- a matrix row while it is hovered or holds keyboard focus -->
+    <SolidColorBrush x:Key="RowActiveBg" Color="#1A1E26" />
     <SolidColorBrush x:Key="TrackBg" Color="#2A2F3B" />
     <SolidColorBrush x:Key="BorderBrush" Color="#242935" />
     <SolidColorBrush x:Key="TextBrush" Color="#E8EAF0" />
     <SolidColorBrush x:Key="SubtleText" Color="#8A90A0" />
-    <SolidColorBrush x:Key="FaintText" Color="#5D6372" />
+    <!-- 4.5:1 on SurfaceBg and Surface2Bg; the old #5D6372 was 2.9:1 -->
+    <SolidColorBrush x:Key="FaintText" Color="#858B9B" />
     <SolidColorBrush x:Key="BrandBrush" Color="#2DD4BF" />
     <SolidColorBrush x:Key="OkBrush" Color="#3DDC97" />
     <SolidColorBrush x:Key="WarnBrush" Color="#F5B841" />
